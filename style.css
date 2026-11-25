@@ -190,3 +190,30 @@ textarea:focus-visible{outline:none}
 .reply-who .who-toggle{font-size:12.5px}
 
 body.thread-open .toast{bottom:auto;top:calc(64px + env(safe-area-inset-top,0px))}
+
+/* ===== compose: bigger, fills the screen ===== */
+#composeView .sheet-top{padding-block:14px}
+#composeView .sheet-top h2{font-size:18px}
+#composeView .txtbtn{font-size:17px}
+#composeView .sheet-body{display:flex;flex-direction:column}
+#composeView .draft{flex:1;width:100%;grid-template-columns:44px 1fr;gap:14px;padding-top:20px}
+#composeView .draft-main{display:flex;flex-direction:column}
+#composeView .draft .av{width:44px;height:44px;font-size:18px}
+#composeView .av-anon::before{width:16px;height:16px;top:9px}
+#composeView .av-anon::after{width:30px;height:20px}
+#composeView .who-row b{font-size:17px}
+#composeView .who-toggle{font-size:15px}
+#composeView #nick{font-size:17px;padding:10px 12px}
+#composeView textarea{font-size:19px;line-height:1.5;min-height:26vh}
+#composeView .mic{margin-top:14px;padding:18px;gap:16px;border-radius:20px}
+#composeView .mic svg{width:68px;height:68px;padding:17px}
+#composeView .mic b{font-size:19px}
+#composeView .mic small{font-size:15px}
+#composeView .hint{font-size:15px;line-height:1.5}
+#composeView .label{font-size:15px;margin:22px 0 10px}
+#composeView .chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#composeView .chips .chip{font-size:16px;padding:12px 4px;border-radius:12px;text-align:center}
+#composeView .sheet-foot{padding-top:12px}
+#composeView .foot-note{font-size:15px}
+#composeView .post{font-size:17px;padding:12px 28px}
+@media (max-width:360px){#composeView .chips .chip{font-size:14.5px}}

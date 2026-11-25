@@ -51,6 +51,23 @@ const nickSaved = () => (store("voiceup-nick") || "").trim();
 /* ---------- voice input (Web Speech API), shared by post + reply ---------- */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let activeRec = null;
+const IN_APP = /Line\/|Instagram|FBAN|FBAV|Barcelona|Threads|Twitter|TikTok|musical_ly|BytedanceWebview/i.test(navigator.userAgent);
+
+// Speech recognition was refused. Ask the browser for the microphone directly: if Safari still
+// asks, the prompt shows now; if it is blocked in Safari's settings, it fails at once and we say where to change it.
+async function micBlocked(hint) {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    hint("マイクが使えない状態です。Safariで開き直してね。（エラー: not-allowed）"); return;
+  }
+  hint("マイクの許可を確認しています…");
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+    s.getTracks().forEach((t) => t.stop());
+    hint("マイクを許可しました。もう一度マイクをタップして話してね。");
+  } catch (err) {
+    hint("マイクがブロックされています。iPhoneの「設定 > アプリ > Safari > マイク」を「確認」か「許可」にして、このページを開き直してね。（エラー: not-allowed）");
+  }
+}
 function voice({ btn, field, max, hintEl, onChange, onState }) {
   let rec = null, on = false;
   const hint = (m) => { hintEl.textContent = m; hintEl.hidden = !m; };
@@ -76,10 +93,14 @@ function voice({ btn, field, max, hintEl, onChange, onState }) {
     };
     rec.onerror = (e) => {
       idle();
-      if (e.error === "not-allowed" || e.error === "service-not-allowed")
-        hint("マイクが許可されていません。iPhoneは「設定 > Siriと検索」と「設定 > 一般 > キーボード > 音声入力」がオンか確認してね。");
+      if (e.error === "not-allowed") micBlocked(hint);
+      else if (e.error === "service-not-allowed")
+        hint(IN_APP
+          ? "アプリの中のブラウザでは音声入力が使えません。右下の「…」から「Safariで開く」を選んでね。"
+          : "iPhoneの音声入力がオフになっているみたい。「設定 > 一般 > キーボード > 音声入力」と「設定 > Siri」をオンにしてね。（エラー: service-not-allowed）");
       else if (e.error === "no-speech") hint("声が聞き取れませんでした。もう一度タップして話してね。");
-      else if (e.error !== "aborted") hint("音声入力がうまく動きませんでした。直接書いても送れます。");
+      else if (e.error !== "aborted") hint("音声入力がうまく動きませんでした。直接書いても送れます。（エラー: " + e.error + "）");
+      if (e.error !== "aborted" && e.error !== "no-speech") field.focus();
     };
     rec.onend = () => { idle(); if (activeRec === rec) activeRec = null; };
     try { rec.start(); } catch (e) { idle(); field.focus(); }
