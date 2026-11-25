@@ -26,9 +26,34 @@ service cloud.firestore {
         && resource.data.empathizers.toSet().difference(request.resource.data.empathizers.toSet()).hasOnly([request.auth.uid]);
 
       allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+
+      // 返信：誰でも読める。ログインした人が自分の名義で作成、削除は本人だけ。編集はなし。
+      // postUid は返信先の投稿者（通知用）。実際の投稿者と一致しないと作れない。
+      match /replies/{replyId} {
+        allow read: if true;
+        allow create: if request.auth != null
+          && request.resource.data.keys().hasOnly(['text', 'kind', 'name', 'uid', 'postUid', 'at'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() >= 1
+          && request.resource.data.text.size() <= 300
+          && request.resource.data.kind in ['same', 'idea', 'want']
+          && request.resource.data.name is string
+          && request.resource.data.name.size() <= 20
+          && request.resource.data.at == request.time
+          && request.resource.data.postUid == get(/databases/$(database)/documents/posts/$(postId)).data.uid;
+        allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+        allow update: if false;
+      }
+    }
+
+    // 返信をまとめて読む（全投稿の返信数・通知のため）
+    match /{path=**}/replies/{replyId} {
+      allow read: if true;
     }
 
     // 通報：作成だけできる。中身はFirebaseの管理画面からだけ見る。
+    // postId には通報した投稿または返信のIDが入る。
     match /reports/{reportId} {
       allow create: if request.auth != null
         && request.resource.data.keys().hasOnly(['postId', 'uid', 'at'])

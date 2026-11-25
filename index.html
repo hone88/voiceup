@@ -23,6 +23,10 @@
 
   <div class="cats" id="filterChips" aria-label="カテゴリで絞り込む"></div>
   <div id="status" class="notice" hidden></div>
+  <button type="button" id="notif" class="notif" hidden>
+    <span class="notif-dot" aria-hidden="true"></span><span id="notifText"></span>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+  </button>
 
   <!-- Threads-like composer prompt -->
   <button type="button" class="prompt" id="openCompose2">
@@ -80,6 +84,37 @@
   <div class="sheet-foot">
     <span class="foot-note"><span id="footWho">匿名で投稿されます</span> · <span id="cnt">0</span>/400</span>
     <button class="post" id="submit" type="button" disabled>投稿</button>
+  </div>
+</div>
+
+<!-- ===== Thread (post + replies) ===== -->
+<div id="threadView" class="sheet" role="dialog" aria-modal="true" aria-labelledby="threadTitle" hidden>
+  <div class="sheet-top">
+    <button type="button" class="txtbtn back" id="threadBack" aria-label="戻る">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <h2 id="threadTitle">スレッド</h2>
+    <span class="spacer"></span>
+  </div>
+
+  <div class="sheet-body" id="threadBody">
+    <div id="threadPost"></div>
+    <div class="reply-head" id="replyHead"></div>
+    <div id="replyList"></div>
+  </div>
+
+  <div class="reply-box">
+    <div class="kinds" id="kindChips" role="radiogroup" aria-label="返信の種類"></div>
+    <div class="reply-row">
+      <label for="replyText" class="sr">返信</label>
+      <textarea id="replyText" maxlength="300" rows="1" placeholder=""></textarea>
+      <button type="button" class="rmic" id="replyMic" aria-label="声で返信">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+      </button>
+      <button type="button" class="post" id="replySend" disabled>返信</button>
+    </div>
+    <p class="hint" id="replyHint" hidden></p>
+    <p class="reply-who"><span id="replyWho">匿名で返信</span> · <button type="button" class="who-toggle" id="replyWhoToggle">ニックネームにする</button></p>
   </div>
 </div>
 
