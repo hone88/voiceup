@@ -434,7 +434,11 @@ $("replySend").onclick = async () => {
     const body = $("threadBody"); body.scrollTop = body.scrollHeight;
     toast("返信しました");
   } catch (e) {
-    console.error(e); toast("返信できませんでした。通信を確認してもう一度試してね"); syncReply();
+    console.error(e);
+    toast(e && e.code === "permission-denied"
+      ? "返信できませんでした（サーバーのルールが返信に対応していません）"
+      : "返信できませんでした。通信を確認してもう一度試してね");
+    syncReply();
   }
 };
 async function delReply(r) {
