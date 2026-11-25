@@ -72,16 +72,49 @@ function voice({ btn, field, max, hintEl, onChange, onState }) {
   let rec = null, on = false;
   const hint = (m) => { hintEl.textContent = m; hintEl.hidden = !m; };
   const idle = () => { on = false; btn.classList.remove("rec"); onState?.(false); };
-  btn.addEventListener("click", () => {
+  let starting = false;
+  btn.addEventListener("click", async () => {
     if (on && rec) { rec.stop(); return; }
-    if (!SR) { hint("このブラウザは音声入力に対応していません。入力欄をタップして、キーボードのマイクから話してね。"); field.focus(); return; }
+    if (starting) return;
+    if (!SR) {
+      hint(IN_APP
+        ? "アプリの中のブラウザでは音声入力が使えません。右下の「…」から「Safariで開く」を選んでね。"
+        : "このブラウザは音声入力に対応していません。入力欄をタップして、キーボードのマイクから話してね。");
+      field.focus(); return;
+    }
     if (activeRec) activeRec.abort();
-    hint("");
+    starting = true;
+    btn.classList.add("rec"); onState?.("wait");
+    hint("マイクを準備しています…");
+
+    // 1) Ask for the microphone first, so Safari shows its permission prompt.
+    if (navigator.mediaDevices?.getUserMedia && !store("voiceup-mic-ok")) {
+      try {
+        const st = await navigator.mediaDevices.getUserMedia({ audio: true });
+        st.getTracks().forEach((t) => t.stop());
+        store("voiceup-mic-ok", true);
+      } catch (err) {
+        starting = false; idle();
+        if (err && err.name === "NotAllowedError")
+          hint("マイクがブロックされています。iPhoneの「設定 > アプリ > Safari > マイク」を「確認」か「許可」にして、このページを開き直してね。");
+        else hint("マイクを使えませんでした。直接書いても送れます。（エラー: " + (err && err.name) + "）");
+        field.focus(); return;
+      }
+    }
+
+    // 2) Start speech recognition; if it never starts, say so instead of doing nothing.
     rec = new SR(); activeRec = rec;
+    const watchdog = setTimeout(() => {
+      if (on) return;
+      try { rec.abort(); } catch (e) {}
+      starting = false; idle();
+      hint("音声入力が始まりませんでした。iPhoneの「設定 > 一般 > キーボード > 音声入力」と「設定 > Siri」がオンか確認してね。直接書いても送れます。");
+      field.focus();
+    }, 5000);
     rec.lang = "ja-JP"; rec.interimResults = true; rec.continuous = false;
     const base = field.value ? field.value.replace(/\s+$/, "") + "\n" : "";
     let finalText = "";
-    rec.onstart = () => { on = true; btn.classList.add("rec"); onState?.(true); };
+    rec.onstart = () => { clearTimeout(watchdog); starting = false; on = true; btn.classList.add("rec"); hint(""); onState?.(true); };
     rec.onresult = (e) => {
       let interim = "";
       for (let i = e.resultIndex; i < e.results.length; i++) {
@@ -92,7 +125,7 @@ function voice({ btn, field, max, hintEl, onChange, onState }) {
       onChange();
     };
     rec.onerror = (e) => {
-      idle();
+      clearTimeout(watchdog); starting = false; idle();
       if (e.error === "not-allowed") micBlocked(hint);
       else if (e.error === "service-not-allowed")
         hint(IN_APP
@@ -102,8 +135,11 @@ function voice({ btn, field, max, hintEl, onChange, onState }) {
       else if (e.error !== "aborted") hint("音声入力がうまく動きませんでした。直接書いても送れます。（エラー: " + e.error + "）");
       if (e.error !== "aborted" && e.error !== "no-speech") field.focus();
     };
-    rec.onend = () => { idle(); if (activeRec === rec) activeRec = null; };
-    try { rec.start(); } catch (e) { idle(); field.focus(); }
+    rec.onend = () => { clearTimeout(watchdog); starting = false; idle(); if (activeRec === rec) activeRec = null; };
+    try { rec.start(); } catch (e) {
+      clearTimeout(watchdog); starting = false; idle();
+      hint("音声入力を始められませんでした。直接書いても送れます。（エラー: " + (e && e.name) + "）"); field.focus();
+    }
   });
 }
 function stopVoice() { if (activeRec) activeRec.abort(); }
@@ -155,7 +191,10 @@ $("whoToggle").onclick = () => {
 syncDraft();
 voice({
   btn: $("micBtn"), field: ta, max: 400, hintEl: $("micHint"), onChange: syncDraft,
-  onState: (on) => { $("micLabel").textContent = on ? "聞いてるよ…" : "声で入力"; $("micSub").textContent = on ? "話し終わったら、もう一度タップ" : "タップして話すだけ"; }
+  onState: (st) => {
+    $("micLabel").textContent = st === "wait" ? "準備中…" : st ? "聞いてるよ…" : "声で入力";
+    $("micSub").textContent = st === "wait" ? "少し待ってね" : st ? "話し終わったら、もう一度タップ" : "タップして話すだけ";
+  }
 });
 
 $("submit").onclick = async () => {
