@@ -1,6 +1,5 @@
 import { firebaseConfig } from "./firebase-config.js";
 
-const FB = "https://www.gstatic.com/firebasejs/10.12.2/";
 const CATS = ["学内・設備", "学食・お店", "授業・勉強", "通学・生活", "欲しいもの", "その他"];
 const KINDS = {
   same: { label: "わたしも", sub: "状況を足す", ph: "わたしも！どんな時に困った？", cls: "kind-same" },
@@ -48,101 +47,112 @@ function avatar(el, name, seed) {
 function autosize(el, min) { el.style.height = "auto"; el.style.height = Math.max(min, el.scrollHeight) + "px"; }
 const nickSaved = () => (store("voiceup-nick") || "").trim();
 
-/* ---------- voice input (Web Speech API), shared by post + reply ---------- */
+/* ---------- voice input, shared by post + reply ----------
+   iPhone/iPad: record with the mic and turn it into text with Gemini (Firebase AI Logic),
+   because Safari's own speech recognition is refused on many iPhones (service-not-allowed).
+   Other browsers: live speech recognition, switching to recording if it is refused. */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-let activeRec = null;
+const IS_IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const IN_APP = /Line\/|Instagram|FBAN|FBAV|Barcelona|Threads|Twitter|TikTok|musical_ly|BytedanceWebview/i.test(navigator.userAgent);
+const CAN_RECORD = !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
+const MAX_SEC = 60;
+let stopActive = null;          // stops whatever voice input is running
+let aiModel = null;             // set once Firebase is ready (see start)
 
-// Speech recognition was refused. Ask the browser for the microphone directly: if Safari still
-// asks, the prompt shows now; if it is blocked in Safari's settings, it fails at once and we say where to change it.
-async function micBlocked(hint) {
-  if (!navigator.mediaDevices?.getUserMedia) {
-    hint("マイクが使えない状態です。Safariで開き直してね。（エラー: not-allowed）"); return;
-  }
-  hint("マイクの許可を確認しています…");
-  try {
-    const s = await navigator.mediaDevices.getUserMedia({ audio: true });
-    s.getTracks().forEach((t) => t.stop());
-    hint("マイクを許可しました。もう一度マイクをタップして話してね。");
-  } catch (err) {
-    hint("マイクがブロックされています。iPhoneの「設定 > アプリ > Safari > マイク」を「確認」か「許可」にして、このページを開き直してね。（エラー: not-allowed）");
-  }
+function useSpeechRecognition() { return !!SR && !IS_IOS && !store("voiceup-sr-off"); }
+
+async function transcribe(blob) {
+  if (!aiModel) throw Object.assign(new Error("ai-not-ready"), { code: "ai-not-ready" });
+  const data = await new Promise((res, rej) => { const r = new FileReader(); r.onloadend = () => res(String(r.result).split(",")[1]); r.onerror = rej; r.readAsDataURL(blob); });
+  const mimeType = (blob.type || "audio/mp4").split(";")[0];
+  const prompt = "この音声を日本語で文字起こししてください。話した内容をそのまま、句読点をつけて書いてください。前置きや説明は書かず、文字起こしした文章だけを出力してください。何も聞き取れない場合は何も出力しないでください。";
+  const result = await aiModel.generateContent([prompt, { inlineData: { data, mimeType } }]);
+  return (result.response.text() || "").trim();
 }
+
 function voice({ btn, field, max, hintEl, onChange, onState }) {
-  let rec = null, on = false;
   const hint = (m) => { hintEl.textContent = m; hintEl.hidden = !m; };
-  const idle = () => { on = false; btn.classList.remove("rec"); onState?.(false); };
-  let starting = false;
-  btn.addEventListener("click", async () => {
-    if (on && rec) { rec.stop(); return; }
-    if (starting) return;
-    if (!SR) {
-      hint(IN_APP
-        ? "アプリの中のブラウザでは音声入力が使えません。右下の「…」から「Safariで開く」を選んでね。"
-        : "このブラウザは音声入力に対応していません。入力欄をタップして、キーボードのマイクから話してね。");
-      field.focus(); return;
-    }
-    if (activeRec) activeRec.abort();
-    starting = true;
-    btn.classList.add("rec"); onState?.("wait");
-    hint("マイクを準備しています…");
+  let busy = false, running = null;
+  const put = (text) => {
+    if (!text) return;
+    const base = field.value ? field.value.replace(/\s+$/, "") + "\n" : "";
+    field.value = (base + text).slice(0, max); onChange();
+  };
+  const finish = () => { busy = false; running = null; btn.classList.remove("rec"); onState?.(false); if (stopActive === stopMe) stopActive = null; };
+  const stopMe = () => running?.stop();
 
-    // 1) Ask for the microphone first, so Safari shows its permission prompt.
-    if (navigator.mediaDevices?.getUserMedia && !store("voiceup-mic-ok")) {
+  async function recordMode() {
+    if (!CAN_RECORD) { hint("このブラウザでは録音できません。入力欄をタップして、キーボードのマイクから話してね。"); field.focus(); return finish(); }
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    catch (err) {
+      hint(err && err.name === "NotAllowedError"
+        ? "マイクがブロックされています。iPhoneの「設定 > アプリ > Safari > マイク」を「確認」か「許可」にして、このページを開き直してね。"
+        : "マイクを使えませんでした。直接書いても送れます。（" + (err && err.name) + "）");
+      field.focus(); return finish();
+    }
+    const type = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm"].find((t) => MediaRecorder.isTypeSupported?.(t)) || "";
+    const rec = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+    const chunks = []; let sec = 0;
+    rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+    const tick = setInterval(() => { sec++; onState?.("rec", sec); if (sec >= MAX_SEC) rec.stop(); }, 1000);
+    rec.onstop = async () => {
+      clearInterval(tick); stream.getTracks().forEach((t) => t.stop());
+      const blob = new Blob(chunks, { type: rec.mimeType || type || "audio/mp4" });
+      if (blob.size < 1500) { hint("声が録れませんでした。もう一度タップして話してね。"); return finish(); }
+      onState?.("busy"); hint("文字にしています…");
       try {
-        const st = await navigator.mediaDevices.getUserMedia({ audio: true });
-        st.getTracks().forEach((t) => t.stop());
-        store("voiceup-mic-ok", true);
+        const text = await transcribe(blob);
+        if (text) { put(text); hint(""); } else hint("声が聞き取れませんでした。もう一度タップして話してね。");
       } catch (err) {
-        starting = false; idle();
-        if (err && err.name === "NotAllowedError")
-          hint("マイクがブロックされています。iPhoneの「設定 > アプリ > Safari > マイク」を「確認」か「許可」にして、このページを開き直してね。");
-        else hint("マイクを使えませんでした。直接書いても送れます。（エラー: " + (err && err.name) + "）");
-        field.focus(); return;
+        console.error(err);
+        const why = String(err.code || err.message || err.name || err);
+        const setup = /ai-not-ready|api-not-enabled|PERMISSION_DENIED|403|App ?Check|not been used|disabled/i.test(why);
+        hint((setup ? "声を文字にする機能が、まだ準備中です。" : "文字にできませんでした。") + "キーボードのマイクで話すか、直接書いても送れます。（" + why.slice(0, 80) + "）");
+        field.focus();
       }
-    }
+      finish();
+    };
+    running = { stop: () => { if (rec.state === "recording") rec.stop(); } };
+    rec.start(1000);
+    btn.classList.add("rec"); onState?.("rec", 0); hint("");
+  }
 
-    // 2) Start speech recognition; if it never starts, say so instead of doing nothing.
-    rec = new SR(); activeRec = rec;
-    const watchdog = setTimeout(() => {
-      if (on) return;
-      try { rec.abort(); } catch (e) {}
-      starting = false; idle();
-      hint("音声入力が始まりませんでした。iPhoneの「設定 > 一般 > キーボード > 音声入力」と「設定 > Siri」がオンか確認してね。直接書いても送れます。");
-      field.focus();
-    }, 5000);
+  function speechMode() {
+    const rec = new SR();
     rec.lang = "ja-JP"; rec.interimResults = true; rec.continuous = false;
     const base = field.value ? field.value.replace(/\s+$/, "") + "\n" : "";
-    let finalText = "";
-    rec.onstart = () => { clearTimeout(watchdog); starting = false; on = true; btn.classList.add("rec"); hint(""); onState?.(true); };
+    let finalText = "", started = false;
+    const watchdog = setTimeout(() => { if (!started) { try { rec.abort(); } catch (e) {} switchToRecording(); } }, 5000);
+    const switchToRecording = () => { clearTimeout(watchdog); store("voiceup-sr-off", true); running = null; recordMode(); };
+    rec.onstart = () => { started = true; clearTimeout(watchdog); btn.classList.add("rec"); hint(""); onState?.("live"); };
     rec.onresult = (e) => {
       let interim = "";
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        const r = e.results[i];
-        if (r.isFinal) finalText += r[0].transcript; else interim += r[0].transcript;
-      }
-      field.value = (base + finalText + interim).slice(0, max);
-      onChange();
+      for (let i = e.resultIndex; i < e.results.length; i++) { const r = e.results[i]; if (r.isFinal) finalText += r[0].transcript; else interim += r[0].transcript; }
+      field.value = (base + finalText + interim).slice(0, max); onChange();
     };
     rec.onerror = (e) => {
-      clearTimeout(watchdog); starting = false; idle();
-      if (e.error === "not-allowed") micBlocked(hint);
-      else if (e.error === "service-not-allowed")
-        hint(IN_APP
-          ? "アプリの中のブラウザでは音声入力が使えません。右下の「…」から「Safariで開く」を選んでね。"
-          : "iPhoneの音声入力がオフになっているみたい。「設定 > 一般 > キーボード > 音声入力」と「設定 > Siri」をオンにしてね。（エラー: service-not-allowed）");
-      else if (e.error === "no-speech") hint("声が聞き取れませんでした。もう一度タップして話してね。");
-      else if (e.error !== "aborted") hint("音声入力がうまく動きませんでした。直接書いても送れます。（エラー: " + e.error + "）");
-      if (e.error !== "aborted" && e.error !== "no-speech") field.focus();
+      if (e.error === "not-allowed" || e.error === "service-not-allowed") { switchToRecording(); return; }
+      clearTimeout(watchdog);
+      if (e.error === "no-speech") hint("声が聞き取れませんでした。もう一度タップして話してね。");
+      else if (e.error !== "aborted") hint("音声入力がうまく動きませんでした。直接書いても送れます。（" + e.error + "）");
     };
-    rec.onend = () => { clearTimeout(watchdog); starting = false; idle(); if (activeRec === rec) activeRec = null; };
-    try { rec.start(); } catch (e) {
-      clearTimeout(watchdog); starting = false; idle();
-      hint("音声入力を始められませんでした。直接書いても送れます。（エラー: " + (e && e.name) + "）"); field.focus();
-    }
+    rec.onend = () => { clearTimeout(watchdog); if (running && running.rec === rec) finish(); };
+    running = { rec, stop: () => rec.stop() };
+    try { rec.start(); } catch (e) { switchToRecording(); }
+  }
+
+  btn.addEventListener("click", () => {
+    if (running) { running.stop(); return; }
+    if (busy) return;
+    if (IN_APP) { hint("アプリの中のブラウザでは音声入力が使えないことがあります。右下の「…」から「Safariで開く」を選んでね。"); }
+    if (stopActive) stopActive();
+    busy = true; stopActive = stopMe;
+    onState?.("wait"); hint("");
+    if (useSpeechRecognition()) speechMode(); else recordMode();
   });
 }
-function stopVoice() { if (activeRec) activeRec.abort(); }
+function stopVoice() { if (stopActive) stopActive(); }
 
 /* ---------- compose sheet ---------- */
 let lastFocus = null;
@@ -177,7 +187,7 @@ function syncDraft() {
   $("footWho").textContent = S.anon ? "匿名で投稿されます" : (nm ? nm + " として投稿" : "ニックネームを入れてね");
   avatar($("draftAv"), nm, nm);
   $("submit").disabled = ta.value.trim().length < 3 || (!S.anon && !nm);
-  autosize(ta, 72);
+  autosize(ta, 96);
 }
 ta.addEventListener("input", syncDraft);
 nick.addEventListener("input", syncDraft);
@@ -191,9 +201,13 @@ $("whoToggle").onclick = () => {
 syncDraft();
 voice({
   btn: $("micBtn"), field: ta, max: 400, hintEl: $("micHint"), onChange: syncDraft,
-  onState: (st) => {
-    $("micLabel").textContent = st === "wait" ? "準備中…" : st ? "聞いてるよ…" : "声で入力";
-    $("micSub").textContent = st === "wait" ? "少し待ってね" : st ? "話し終わったら、もう一度タップ" : "タップして話すだけ";
+  onState: (st, sec) => {
+    const b = $("micBtn");
+    b.classList.toggle("busy", st === "busy" || st === "wait");
+    const L = { wait: "準備中…", rec: "聞いてるよ…", live: "聞いてるよ…", busy: "文字にしています…" };
+    $("micLabel").textContent = L[st] || "タップして話す";
+    $("micSub").textContent = st === "rec" ? "0:" + String(sec || 0).padStart(2, "0") + "　話し終わったらタップ"
+      : st === "live" ? "話し終わったらタップ" : st === "busy" || st === "wait" ? "少し待ってね" : "もう一度タップで止まるよ";
   }
 });
 
@@ -476,7 +490,7 @@ function syncReply() {
 rt.addEventListener("input", syncReply);
 $("replyWhoToggle").onclick = () => { S.replyAnon = !S.replyAnon; syncReply(); };
 syncReply();
-voice({ btn: $("replyMic"), field: rt, max: 300, hintEl: $("replyHint"), onChange: syncReply });
+voice({ btn: $("replyMic"), field: rt, max: 300, hintEl: $("replyHint"), onChange: syncReply, onState: (st) => $("replyMic").classList.toggle("busy", st === "busy" || st === "wait") });
 
 $("replySend").onclick = async () => {
   const p = allPosts().find((x) => x.id === S.open);
@@ -522,10 +536,11 @@ async function start() {
   renderFeed();
   if (!firebaseConfig.projectId) { demo("お試しモード：Firebaseが未設定のため、投稿はこの端末の中だけに保存されます。"); return; }
   try {
-    const [{ initializeApp }, auth, fs] = await Promise.all([
-      import(FB + "firebase-app.js"), import(FB + "firebase-auth.js"), import(FB + "firebase-firestore.js")
-    ]);
+    const fb = await import("./vendor/firebase.js");
+    const { initializeApp } = fb, auth = fb, fs = fb;
     const app = initializeApp(firebaseConfig);
+    try { aiModel = fb.getGenerativeModel(fb.getAI(app, { backend: new fb.GoogleAIBackend() }), { model: "gemini-3.5-flash-lite" }); }
+    catch (e) { console.error("AI Logic unavailable", e); }
     const cred = await auth.signInAnonymously(auth.getAuth(app));
     S.uid = cred.user.uid;
     api = { db: fs.getFirestore(app), ...fs };

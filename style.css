@@ -191,29 +191,38 @@ textarea:focus-visible{outline:none}
 
 body.thread-open .toast{bottom:auto;top:calc(64px + env(safe-area-inset-top,0px))}
 
-/* ===== compose: bigger, fills the screen ===== */
+/* ===== compose: centered, large ===== */
 #composeView .sheet-top{padding-block:14px}
 #composeView .sheet-top h2{font-size:18px}
 #composeView .txtbtn{font-size:17px}
 #composeView .sheet-body{display:flex;flex-direction:column}
-#composeView .draft{flex:1;width:100%;grid-template-columns:44px 1fr;gap:14px;padding-top:20px}
-#composeView .draft-main{display:flex;flex-direction:column}
-#composeView .draft .av{width:44px;height:44px;font-size:18px}
-#composeView .av-anon::before{width:16px;height:16px;top:9px}
-#composeView .av-anon::after{width:30px;height:20px}
-#composeView .who-row b{font-size:17px}
-#composeView .who-toggle{font-size:15px}
-#composeView #nick{font-size:17px;padding:10px 12px}
-#composeView textarea{font-size:19px;line-height:1.5;min-height:26vh}
-#composeView .mic{margin-top:14px;padding:18px;gap:16px;border-radius:20px}
-#composeView .mic svg{width:68px;height:68px;padding:17px}
-#composeView .mic b{font-size:19px}
-#composeView .mic small{font-size:15px}
-#composeView .hint{font-size:15px;line-height:1.5}
-#composeView .label{font-size:15px;margin:22px 0 10px}
-#composeView .chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-#composeView .chips .chip{font-size:16px;padding:12px 4px;border-radius:12px;text-align:center}
+.compose{width:100%;max-width:520px;margin:auto;display:flex;flex-direction:column;align-items:stretch;gap:18px;
+  padding:24px max(20px,env(safe-area-inset-right,0px)) 28px max(20px,env(safe-area-inset-left,0px))}
+.ask{margin:0;text-align:center;font-size:26px;line-height:1.35;font-weight:800;text-wrap:balance}
+.ask-sub{margin:-8px 0 0;text-align:center;color:var(--muted);font-size:15px}
+.bigmic{align-self:center;display:flex;flex-direction:column;align-items:center;gap:6px;padding:4px 8px}
+.bigmic-ring{width:112px;height:112px;border-radius:50%;background:var(--accent);color:var(--accent-fg);display:grid;place-items:center;
+  box-shadow:0 0 0 10px var(--accent-soft);transition:transform .15s}
+.bigmic-ring svg{width:48px;height:48px;stroke-width:2}
+.bigmic b{margin-top:12px;font-size:19px;font-weight:800}
+.bigmic small{color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums}
+.bigmic.rec .bigmic-ring{background:var(--warn);box-shadow:0 0 0 10px color-mix(in srgb,var(--warn) 18%,transparent);animation:pulse 1.2s ease-in-out infinite}
+.bigmic.busy .bigmic-ring{opacity:.55}
+@media (prefers-reduced-motion:reduce){.bigmic.rec .bigmic-ring{animation:none}}
+.compose .hint{margin:-6px 0 0;text-align:center;font-size:14.5px;line-height:1.5;color:var(--sub)}
+.textcard{border:1px solid var(--line);border-radius:16px;padding:10px 14px 6px;background:var(--bg)}
+.textcard:focus-within{border-color:var(--accent)}
+.compose .label{display:block;font-size:13px;color:var(--muted);margin:0 0 6px;font-weight:600}
+.compose textarea{font-size:18px;line-height:1.5;min-height:96px;padding:0}
+.compose .chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.compose .chips .chip{font-size:15.5px;padding:11px 4px;border-radius:12px;text-align:center}
+.who{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+.who .av{width:32px;height:32px;font-size:14px}
+.who b{font-size:16px}
+.who .who-toggle{font-size:15px}
+.compose #nick{margin:0;width:100%;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--fg);padding:10px 12px;font:inherit;font-size:17px;text-align:center}
 #composeView .sheet-foot{padding-top:12px}
-#composeView .foot-note{font-size:15px}
+#composeView .foot-note{font-size:14.5px}
 #composeView .post{font-size:17px;padding:12px 28px}
-@media (max-width:360px){#composeView .chips .chip{font-size:14.5px}}
+@media (max-width:360px){.compose .chips .chip{font-size:14px}.ask{font-size:23px}}
+.rmic.busy{opacity:.55}

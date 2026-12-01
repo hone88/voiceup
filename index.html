@@ -55,28 +55,33 @@
   </div>
 
   <div class="sheet-body">
-    <div class="draft">
-      <div class="draft-rail">
-        <span class="av" id="draftAv" aria-hidden="true"></span>
+    <div class="compose">
+      <h3 class="ask">何が欲しい？<br>何に困ってる？</h3>
+      <p class="ask-sub">思いついたことを、そのまま話してみよう</p>
+
+      <button class="bigmic" id="micBtn" type="button" aria-describedby="micSub">
+        <span class="bigmic-ring"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span>
+        <b id="micLabel">タップして話す</b>
+        <small id="micSub">もう一度タップで止まるよ</small>
+      </button>
+      <p class="hint" id="micHint" hidden></p>
+
+      <div class="textcard">
+        <label for="text" class="label">あなたの声</label>
+        <textarea id="text" maxlength="400" rows="3" placeholder="話すとここに文字が入ります。直接書いてもOK"></textarea>
       </div>
-      <div class="draft-main">
-        <div class="who-row">
-          <b id="draftName">匿名</b>
-          <button type="button" class="who-toggle" id="whoToggle">ニックネームにする</button>
-        </div>
-        <input id="nick" type="text" maxlength="20" placeholder="ニックネーム（20文字まで）" hidden>
-        <label for="text" class="sr">あなたの声</label>
-        <textarea id="text" maxlength="400" rows="3" placeholder="何が欲しい？何に困ってる？"></textarea>
 
-        <button class="mic" id="micBtn" type="button">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
-          <span><b id="micLabel">声で入力</b><small id="micSub">タップして話すだけ</small></span>
-        </button>
-        <p class="hint" id="micHint" hidden></p>
-
+      <div class="block">
         <p class="label">カテゴリ</p>
         <div class="chips" id="catChips"></div>
       </div>
+
+      <div class="who">
+        <span class="av" id="draftAv" aria-hidden="true"></span>
+        <b id="draftName">匿名</b>
+        <button type="button" class="who-toggle" id="whoToggle">ニックネームにする</button>
+      </div>
+      <input id="nick" type="text" maxlength="20" placeholder="ニックネーム（20文字まで）" hidden>
     </div>
   </div>
 
