@@ -1,5 +1,8 @@
 import { firebaseConfig } from "./firebase-config.js";
 
+// reCAPTCHA (Fraud Defense) site key for App Check. Public by design; it only works on hone88.github.io.
+const RECAPTCHA_SITE_KEY = "6LctOzwuAAAAAA0ntdn0vYRYqmHrbbdSan84kEh2";
+
 const CATS = ["学内・設備", "学食・お店", "授業・勉強", "通学・生活", "欲しいもの", "その他"];
 const KINDS = {
   same: { label: "わたしも", sub: "状況を足す", ph: "わたしも！どんな時に困った？", cls: "kind-same" },
@@ -539,6 +542,8 @@ async function start() {
     const fb = await import("./vendor/firebase.js");
     const { initializeApp } = fb, auth = fb, fs = fb;
     const app = initializeApp(firebaseConfig);
+    try { fb.initializeAppCheck(app, { provider: new fb.ReCaptchaEnterpriseProvider(RECAPTCHA_SITE_KEY), isTokenAutoRefreshEnabled: true }); }
+    catch (e) { console.error("App Check unavailable", e); }
     try { aiModel = fb.getGenerativeModel(fb.getAI(app, { backend: new fb.GoogleAIBackend() }), { model: "gemini-3.5-flash-lite" }); }
     catch (e) { console.error("AI Logic unavailable", e); }
     const cred = await auth.signInAnonymously(auth.getAuth(app));

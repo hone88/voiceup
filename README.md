@@ -49,3 +49,5 @@ Firebaseコンソールの Firestore 画面から確認し、問題のある投�
 iPhoneでは、録音した声を Firebase AI Logic（Gemini Developer API）で文字にしています。
 Firebaseコンソールで「AI Logic」を有効にし、App Check の設定（または一時的に適用をオフ）が必要です。
 Firebase の SDK は `vendor/firebase.js` にまとめて置いています（firebase 13.4.0 を esbuild で1ファイルにしたもの）。
+
+App Check は Fraud Defense（reCAPTCHA Enterprise）で登録済み。サイトキーは app.js の RECAPTCHA_SITE_KEY。
