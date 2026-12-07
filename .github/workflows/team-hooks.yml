@@ -20,7 +20,7 @@ env:
   PROJECT: voiceup-hone
   API_KEY: AIzaSyAHWf1j5PN2L7KHu_b9wHB-YdD_43OBzEw
   POSTS_PER_MONTH: "50"   # 自分以外の投稿がこれを超えたら合図
-  OWNER_UIDS: ""          # 自分の端末のID（https://hone88.github.io/voiceup/#me で表示）。カンマ区切り
+  OWNER_UIDS: "yt2fV74QR6hDZoPI81l1ZMzsWkZ2"       # 自分の端末のID（https://hone88.github.io/voiceup/#me で表示）。カンマ区切り
   IDLE_DAYS: "30"         # 投稿も更新もない日数がこれ以上なら合図
 
 jobs:
