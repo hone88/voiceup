@@ -1,0 +1,101 @@
+# 右腕を入れる合図（フック）を毎月チェックする。
+# 合図が出たら Issue を立てる（GitHub から通知が届く）。
+# 自動で見られるのは「投稿が月50件を超えた」「1か月止まった」の2つ。
+# 「組織が使いたい・払うと言った」「2つ以上の組織で試す」は人が判断する（Issue の本文にチェック欄）。
+name: team-hooks
+
+on:
+  schedule:
+    - cron: "0 0 1 * *"   # 毎月1日 9:00（日本時間）
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/team-hooks.yml"]
+
+permissions:
+  contents: read
+  issues: write
+
+env:
+  PROJECT: voiceup-hone
+  API_KEY: AIzaSyAHWf1j5PN2L7KHu_b9wHB-YdD_43OBzEw
+  POSTS_PER_MONTH: "50"   # これを超えたら合図
+  IDLE_DAYS: "30"         # 投稿も更新もない日数がこれ以上なら合図
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 数字を集める
+        id: nums
+        run: |
+          set -eu
+          SINCE=$(date -u -d "30 days ago" +%Y-%m-%dT%H:%M:%SZ)
+          BASE="https://firestore.googleapis.com/v1/projects/$PROJECT/databases/(default)/documents"
+          # 直近30日の投稿数
+          RECENT=$(curl -sf -X POST "$BASE:runAggregationQuery?key=$API_KEY" -H 'Content-Type: application/json' -d "{
+            \"structuredAggregationQuery\":{\"structuredQuery\":{\"from\":[{\"collectionId\":\"posts\"}],
+            \"where\":{\"fieldFilter\":{\"field\":{\"fieldPath\":\"at\"},\"op\":\"GREATER_THAN_OR_EQUAL\",\"value\":{\"timestampValue\":\"$SINCE\"}}}},
+            \"aggregations\":[{\"alias\":\"n\",\"count\":{}}]}}" | jq -r '.[0].result.aggregateFields.n.integerValue // "0"')
+          # 全部の投稿数
+          TOTAL=$(curl -sf -X POST "$BASE:runAggregationQuery?key=$API_KEY" -H 'Content-Type: application/json' -d '{
+            "structuredAggregationQuery":{"structuredQuery":{"from":[{"collectionId":"posts"}]},"aggregations":[{"alias":"n","count":{}}]}}' | jq -r '.[0].result.aggregateFields.n.integerValue // "0"')
+          # 最後の投稿の日時
+          LAST_POST=$(curl -sf -X POST "$BASE:runQuery?key=$API_KEY" -H 'Content-Type: application/json' -d '{
+            "structuredQuery":{"from":[{"collectionId":"posts"}],"orderBy":[{"field":{"fieldPath":"at"},"direction":"DESCENDING"}],"limit":1}}' | jq -r '.[0].document.fields.at.timestampValue // ""')
+          # 最後の更新（このリポジトリへのコミット。このファイルの追加は除く）
+          LAST_COMMIT=$(git log -1 --format=%cI -- . ':!.github/workflows/team-hooks.yml')
+          NOW=$(date -u +%s)
+          days_since() { [ -z "$1" ] && echo 9999 || echo $(( (NOW - $(date -u -d "$1" +%s)) / 86400 )); }
+          POST_IDLE=$(days_since "$LAST_POST")
+          COMMIT_IDLE=$(days_since "$LAST_COMMIT")
+          IDLE=$(( POST_IDLE < COMMIT_IDLE ? POST_IDLE : COMMIT_IDLE ))
+          echo "recent=$RECENT total=$TOTAL last_post=$LAST_POST ($POST_IDLE日前) last_commit=$LAST_COMMIT ($COMMIT_IDLE日前)"
+          {
+            echo "recent=$RECENT"; echo "total=$TOTAL"
+            echo "last_post=$LAST_POST"; echo "post_idle=$POST_IDLE"
+            echo "last_commit=$LAST_COMMIT"; echo "commit_idle=$COMMIT_IDLE"; echo "idle=$IDLE"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: 合図を判定して Issue を立てる
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RECENT: ${{ steps.nums.outputs.recent }}
+          TOTAL: ${{ steps.nums.outputs.total }}
+          LAST_POST: ${{ steps.nums.outputs.last_post }}
+          POST_IDLE: ${{ steps.nums.outputs.post_idle }}
+          COMMIT_IDLE: ${{ steps.nums.outputs.commit_idle }}
+          IDLE: ${{ steps.nums.outputs.idle }}
+        run: |
+          set -eu
+          HITS=""
+          [ "$RECENT" -gt "$POSTS_PER_MONTH" ] && HITS="$HITS
+          - [x] **投稿が月${POSTS_PER_MONTH}件を超えた**（直近30日で${RECENT}件）→ 声の整理と荒らし対策が1人で追いつかない"
+          [ "$IDLE" -ge "$IDLE_DAYS" ] && HITS="$HITS
+          - [x] **1か月止まっている**（最後の投稿から${POST_IDLE}日、最後の更新から${COMMIT_IDLE}日）→ 止めない人が必要"
+          MONTH=$(TZ=Asia/Tokyo date +%Y年%-m月)
+          BODY="## ${MONTH}の数字
+
+          | 項目 | 数字 |
+          | --- | --- |
+          | 直近30日の投稿 | ${RECENT}件 |
+          | 投稿の合計 | ${TOTAL}件 |
+          | 最後の投稿 | ${LAST_POST:-なし}（${POST_IDLE}日前） |
+          | 最後の更新 | ${COMMIT_IDLE}日前 |
+
+          ## 右腕を入れる合図
+          ${HITS:-
+          自動で見る2つの合図は、今月は出ていない。}
+
+          人が判断する合図（当てはまったらチェック）
+          - [ ] 組織が「使いたい」「払う」と言った → 届ける・説明する・レポートを作る仕事が増える
+          - [ ] 2つ以上の組織で同時に試している → 1人だと連絡と運用が回らない
+
+          どれか1つでも当てはまったら、右腕を1人入れる。入れるのは「学内で顔が広い人」か「こつこつ運用できる人」。"
+          BODY=$(printf '%s\n' "$BODY" | sed 's/^          //')
+          if [ -n "$HITS" ]; then TITLE="【合図】右腕を入れるタイミング（${MONTH}）"; else TITLE="月次チェック（${MONTH}）"; fi
+          gh issue create --title "$TITLE" --body "$BODY"
