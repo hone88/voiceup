@@ -548,6 +548,8 @@ async function start() {
     catch (e) { console.error("AI Logic unavailable", e); }
     const cred = await auth.signInAnonymously(auth.getAuth(app));
     S.uid = cred.user.uid;
+    // #me を付けて開くと、この端末のIDを表示する（自分の投稿を数から外すため）
+    if (location.hash === "#me") setTimeout(() => window.prompt("この端末のID（コピーして送ってね）", S.uid), 300);
     api = { db: fs.getFirestore(app), ...fs };
     S.mode = "live";
     const timer = setTimeout(() => status("まだデータに接続できていません。通信状況を確認してね。", "warn"), 10000);

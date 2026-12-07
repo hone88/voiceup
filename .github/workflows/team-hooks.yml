@@ -19,7 +19,8 @@ permissions:
 env:
   PROJECT: voiceup-hone
   API_KEY: AIzaSyAHWf1j5PN2L7KHu_b9wHB-YdD_43OBzEw
-  POSTS_PER_MONTH: "50"   # これを超えたら合図
+  POSTS_PER_MONTH: "50"   # 自分以外の投稿がこれを超えたら合図
+  OWNER_UIDS: ""          # 自分の端末のID（https://hone88.github.io/voiceup/#me で表示）。カンマ区切り
   IDLE_DAYS: "30"         # 投稿も更新もない日数がこれ以上なら合図
 
 jobs:
@@ -36,11 +37,18 @@ jobs:
           set -eu
           SINCE=$(date -u -d "30 days ago" +%Y-%m-%dT%H:%M:%SZ)
           BASE="https://firestore.googleapis.com/v1/projects/$PROJECT/databases/(default)/documents"
-          # 直近30日の投稿数
-          RECENT=$(curl -sf -X POST "$BASE:runAggregationQuery?key=$API_KEY" -H 'Content-Type: application/json' -d "{
-            \"structuredAggregationQuery\":{\"structuredQuery\":{\"from\":[{\"collectionId\":\"posts\"}],
-            \"where\":{\"fieldFilter\":{\"field\":{\"fieldPath\":\"at\"},\"op\":\"GREATER_THAN_OR_EQUAL\",\"value\":{\"timestampValue\":\"$SINCE\"}}}},
-            \"aggregations\":[{\"alias\":\"n\",\"count\":{}}]}}" | jq -r '.[0].result.aggregateFields.n.integerValue // "0"')
+          # 直近30日の投稿（投稿者のIDだけ取る）
+          curl -sf -X POST "$BASE:runQuery?key=$API_KEY" -H 'Content-Type: application/json' -d "{
+            \"structuredQuery\":{\"from\":[{\"collectionId\":\"posts\"}],\"select\":{\"fields\":[{\"fieldPath\":\"uid\"}]},
+            \"where\":{\"fieldFilter\":{\"field\":{\"fieldPath\":\"at\"},\"op\":\"GREATER_THAN_OR_EQUAL\",\"value\":{\"timestampValue\":\"$SINCE\"}}},\"limit\":5000}}" \
+            | jq -r '.[] | .document.fields.uid.stringValue // empty' > uids.txt
+          OWNERS=$(printf '%s' "$OWNER_UIDS" | tr ',' '\n' | sed 's/ //g' | grep -v '^$' || true)
+          RECENT=$(wc -l < uids.txt | tr -d ' ')
+          if [ -n "$OWNERS" ]; then grep -vxF "$OWNERS" uids.txt > others.txt || true; else cp uids.txt others.txt; fi
+          OTHERS=$(wc -l < others.txt | tr -d ' ')
+          POSTERS=$(sort -u others.txt | grep -c . || true)
+          OWN=$(( RECENT - OTHERS ))
+          [ -n "$OWNERS" ] && OWNER_SET=yes || OWNER_SET=no
           # 全部の投稿数
           TOTAL=$(curl -sf -X POST "$BASE:runAggregationQuery?key=$API_KEY" -H 'Content-Type: application/json' -d '{
             "structuredAggregationQuery":{"structuredQuery":{"from":[{"collectionId":"posts"}]},"aggregations":[{"alias":"n","count":{}}]}}' | jq -r '.[0].result.aggregateFields.n.integerValue // "0"')
@@ -54,9 +62,11 @@ jobs:
           POST_IDLE=$(days_since "$LAST_POST")
           COMMIT_IDLE=$(days_since "$LAST_COMMIT")
           IDLE=$(( POST_IDLE < COMMIT_IDLE ? POST_IDLE : COMMIT_IDLE ))
+          echo "others=$OTHERS own=$OWN posters=$POSTERS owner_set=$OWNER_SET"
           echo "recent=$RECENT total=$TOTAL last_post=$LAST_POST ($POST_IDLE日前) last_commit=$LAST_COMMIT ($COMMIT_IDLE日前)"
           {
             echo "recent=$RECENT"; echo "total=$TOTAL"
+            echo "others=$OTHERS"; echo "own=$OWN"; echo "posters=$POSTERS"; echo "owner_set=$OWNER_SET"
             echo "last_post=$LAST_POST"; echo "post_idle=$POST_IDLE"
             echo "last_commit=$LAST_COMMIT"; echo "commit_idle=$COMMIT_IDLE"; echo "idle=$IDLE"
           } >> "$GITHUB_OUTPUT"
@@ -65,6 +75,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RECENT: ${{ steps.nums.outputs.recent }}
+          OTHERS: ${{ steps.nums.outputs.others }}
+          OWN: ${{ steps.nums.outputs.own }}
+          POSTERS: ${{ steps.nums.outputs.posters }}
+          OWNER_SET: ${{ steps.nums.outputs.owner_set }}
           TOTAL: ${{ steps.nums.outputs.total }}
           LAST_POST: ${{ steps.nums.outputs.last_post }}
           POST_IDLE: ${{ steps.nums.outputs.post_idle }}
@@ -73,19 +87,25 @@ jobs:
         run: |
           set -eu
           HITS=""
-          [ "$RECENT" -gt "$POSTS_PER_MONTH" ] && HITS="$HITS
-          - [x] **投稿が月${POSTS_PER_MONTH}件を超えた**（直近30日で${RECENT}件）→ 声の整理と荒らし対策が1人で追いつかない"
+          [ "$OTHERS" -gt "$POSTS_PER_MONTH" ] && HITS="$HITS
+          - [x] **自分以外の投稿が月${POSTS_PER_MONTH}件を超えた**（直近30日で${OTHERS}件）→ 声の整理と荒らし対策が1人で追いつかない"
           [ "$IDLE" -ge "$IDLE_DAYS" ] && HITS="$HITS
           - [x] **1か月止まっている**（最後の投稿から${POST_IDLE}日、最後の更新から${COMMIT_IDLE}日）→ 止めない人が必要"
           MONTH=$(TZ=Asia/Tokyo date +%Y年%-m月)
+          if [ "$OWNER_SET" = yes ]; then NOTE=""; else NOTE="※ 自分の端末のIDが未登録なので、自分の投稿も「自分以外」に入っている。"; fi
           BODY="## ${MONTH}の数字
 
           | 項目 | 数字 |
           | --- | --- |
-          | 直近30日の投稿 | ${RECENT}件 |
+          | 直近30日の投稿（自分以外） | ${OTHERS}件 |
+          | 直近30日に投稿した人（自分以外） | ${POSTERS}人 |
+          | 直近30日の自分の投稿 | ${OWN}件 |
+          | 直近30日の投稿（全部） | ${RECENT}件 |
           | 投稿の合計 | ${TOTAL}件 |
           | 最後の投稿 | ${LAST_POST:-なし}（${POST_IDLE}日前） |
           | 最後の更新 | ${COMMIT_IDLE}日前 |
+
+          ${NOTE}
 
           ## 右腕を入れる合図
           ${HITS:-
@@ -98,4 +118,8 @@ jobs:
           どれか1つでも当てはまったら、右腕を1人入れる。入れるのは「学内で顔が広い人」か「こつこつ運用できる人」。"
           BODY=$(printf '%s\n' "$BODY" | sed 's/^          //')
           if [ -n "$HITS" ]; then TITLE="【合図】右腕を入れるタイミング（${MONTH}）"; else TITLE="月次チェック（${MONTH}）"; fi
+          # 前の月次チェックは閉じて、最新の1つだけ開いておく
+          for n in $(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" --jq '.[] | select(.pull_request == null) | select(.title | test("^(月次チェック|【合図】)")) | .number'); do
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$n" -f state=closed -f state_reason=completed > /dev/null
+          done
           gh issue create --title "$TITLE" --body "$BODY"
