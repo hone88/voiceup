@@ -4,12 +4,15 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     // 投稿：誰でも読める。ログイン（匿名）した人が自分の名義で作成でき、削除は本人だけ。
-    // 更新は「共感（empathizers）に自分を足す／外す」だけ許可。
+    // 更新は「共感（empathizers）に自分を足す／外す」だけ許可。お題（odai）は作るときだけ付けられる。
     match /posts/{postId} {
       allow read: if true;
 
+      // odai：どのお題への声か（odai.js の id）。なくてもよい。
       allow create: if request.auth != null
-        && request.resource.data.keys().hasOnly(['text', 'cat', 'name', 'uid', 'at', 'empathizers'])
+        && request.resource.data.keys().hasOnly(['text', 'cat', 'name', 'uid', 'at', 'empathizers', 'odai'])
+        && (!('odai' in request.resource.data) || (request.resource.data.odai is string
+            && request.resource.data.odai.matches('^[a-z0-9-]{1,40}$')))
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.text is string
         && request.resource.data.text.size() >= 3
