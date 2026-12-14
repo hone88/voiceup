@@ -1,4 +1,5 @@
 import { firebaseConfig } from "./firebase-config.js";
+import { findOdai } from "./odai.js";
 
 // reCAPTCHA (Fraud Defense) site key for App Check. Public by design; it only works on hone88.github.io.
 const RECAPTCHA_SITE_KEY = "6LctOzwuAAAAAA0ntdn0vYRYqmHrbbdSan84kEh2";
@@ -22,9 +23,13 @@ const SAMPLE_REPLIES = [
   { id: "sr3", postId: "s2", postUid: "s2", uid: "x3", kind: "idea", text: "学食のSNSで前日の夜にメニューを出すだけでも助かりそう。", name: "", at: now - 36e5 * 10 }
 ];
 
+// お題モード：?o=ID で開くと、そのお題に答える画面になる（QRポスターから来た人向け）
+const ODAI_NOW = findOdai(new URLSearchParams(location.search).get("o"));
+
 const $ = (id) => document.getElementById(id);
 const S = {
-  mode: "loading", uid: null, posts: [], replies: [], cat: CATS[0], anon: true, filter: "すべて", sort: "new",
+  mode: "loading", uid: null, posts: [], replies: [], cat: ODAI_NOW && CATS.includes(ODAI_NOW.cat) ? ODAI_NOW.cat : CATS[0], anon: true, filter: "すべて", sort: "new",
+  odaiOnly: !!ODAI_NOW,
   local: null, reported: new Set(), open: null, kind: "same", replyAnon: true,
   seenPosts: store("voiceup-seen-posts") || {}
 };
@@ -216,11 +221,21 @@ voice({
 
 $("submit").onclick = async () => {
   const item = { text: ta.value.trim(), cat: S.cat, name: S.anon ? "" : nick.value.trim() };
+  if (ODAI_NOW) item.odai = ODAI_NOW.id;
   if (!S.anon) store("voiceup-nick", item.name);
   $("submit").disabled = true;
   try {
     if (S.mode === "live") {
-      await api.addDoc(api.collection(api.db, "posts"), { ...item, uid: S.uid, at: api.serverTimestamp(), empathizers: [] });
+      const col = api.collection(api.db, "posts");
+      try {
+        await api.addDoc(col, { ...item, uid: S.uid, at: api.serverTimestamp(), empathizers: [] });
+      } catch (err) {
+        // サーバーのルールがまだお題に対応していないときは、お題なしで送る（投稿だけは必ず届ける）
+        if (!(item.odai && err && err.code === "permission-denied")) throw err;
+        console.warn("odai field refused by rules; posting without it");
+        const { odai, ...rest } = item;
+        await api.addDoc(col, { ...rest, uid: S.uid, at: api.serverTimestamp(), empathizers: [] });
+      }
     } else {
       S.local.posts.unshift({ ...item, id: "l" + Date.now(), at: Date.now() });
       saveLocal(); renderAll();
@@ -272,11 +287,14 @@ function renderFeed() {
   if (S.mode === "loading") { list.innerHTML = '<div class="empty">みんなの声を読み込み中…</div>'; $("stat").textContent = ""; return; }
   let ps = allPosts();
   $("stat").textContent = ps.length ? "ぜんぶで " + ps.length + " 件の声" : "";
+  renderOdai(ps);
+  if (S.odaiOnly && ODAI_NOW) ps = ps.filter((p) => p.odai === ODAI_NOW.id);
   if (S.filter !== "すべて") ps = ps.filter((p) => p.cat === S.filter);
   ps.sort(S.sort === "new" ? (a, b) => b.at - a.at : (a, b) => b.n - a.n || b.at - a.at);
   list.innerHTML = "";
   if (!ps.length) {
-    list.innerHTML = '<div class="empty">' + (S.filter === "すべて" ? "まだ声がありません。<br>右下の ＋ から、最初のひとつを投稿してみよう。" : "このカテゴリの声はまだありません。") + "</div>";
+    list.innerHTML = '<div class="empty">' + (S.odaiOnly && ODAI_NOW && S.filter === "すべて" ? "このお題の声はまだありません。<br>「声で答える」から、最初のひとつを出してみよう。"
+      : S.filter === "すべて" ? "まだ声がありません。<br>右下の ＋ から、最初のひとつを投稿してみよう。" : "このカテゴリの声はまだありません。") + "</div>";
     return;
   }
   const rc = replyCounts();
@@ -290,7 +308,7 @@ function rowEl(p, nReplies, inThread) {
     '<div class="row-main">' +
       '<div class="row-head"><span class="name"></span><span class="time"></span>' +
         '<button type="button" class="more" aria-label="その他の操作" aria-haspopup="menu">' + ICON.dots + "</button></div>" +
-      '<span class="cat"></span>' + (p.sample ? '<span class="tag-sample">サンプル</span>' : "") +
+      '<span class="cat"></span>' + (p.odai ? '<span class="tag-odai">お題</span>' : "") + (p.sample ? '<span class="tag-sample">サンプル</span>' : "") +
       '<p class="body"></p>' +
       '<div class="acts">' +
         '<button type="button" class="act emp">' + ICON.heart + '<span class="n"></span><span class="lbl">わかる</span></button>' +
@@ -301,6 +319,8 @@ function rowEl(p, nReplies, inThread) {
   r.querySelector(".name").textContent = (p.name || "匿名") + (p.mine ? "（あなた）" : "");
   r.querySelector(".time").textContent = ago(p.at);
   r.querySelector(".cat").textContent = p.cat;
+  const to = r.querySelector(".tag-odai");
+  if (to) { const o = findOdai(p.odai); to.textContent = o ? "お題：" + o.q : "お題への声"; }
   r.querySelector(".body").textContent = p.text;
   const e = r.querySelector(".emp");
   e.setAttribute("aria-pressed", p.empd);
@@ -316,6 +336,27 @@ function rowEl(p, nReplies, inThread) {
   more.onclick = (ev) => { ev.stopPropagation(); openMenu(more, p.mine, p.id, () => delPost(p)); };
   if (!inThread) r.onclick = (ev) => { if (!ev.target.closest(".menu")) openThread(p.id); };
   return r;
+}
+
+/* ---------- odai (お題) bar ---------- */
+function renderOdai(ps) {
+  const bar = $("odaiBar");
+  if (!ODAI_NOW) { bar.hidden = true; return; }
+  bar.hidden = false;
+  const n = ps.filter((p) => p.odai === ODAI_NOW.id).length;
+  $("odaiCount").textContent = S.mode === "loading" ? "" : "このお題の声 " + n + " 件";
+  $("odaiToggle").textContent = S.odaiOnly ? "ほかの声も見る" : "このお題の声だけ見る";
+}
+if (ODAI_NOW) {
+  $("odaiPlace").textContent = ODAI_NOW.place ? ODAI_NOW.place + "のお題" : "お題";
+  $("odaiQ").textContent = ODAI_NOW.q;
+  $("odaiAnswer").onclick = openCompose;
+  $("odaiToggle").onclick = () => { S.odaiOnly = !S.odaiOnly; renderFeed(); };
+  document.querySelector("#composeView .ask").textContent = ODAI_NOW.q;
+  document.querySelector("#composeView .ask-sub").textContent = "30秒でOK。思いついたことを、そのまま話してみよう";
+  $("composeTitle").textContent = "お題に答える";
+  document.querySelector("#openCompose2 .prompt-body span").textContent = ODAI_NOW.q;
+  document.title = ODAI_NOW.q + "｜VOICEUP";
 }
 
 /* menu: delete own / report others (posts and replies) */
@@ -559,7 +600,7 @@ async function start() {
       clearTimeout(timer); status("");
       S.posts = snap.docs.map((d) => {
         const x = d.data();
-        return { id: d.id, text: x.text || "", cat: x.cat || "その他", name: x.name || "", uid: x.uid, empathizers: x.empathizers || [], at: x.at ? x.at.toMillis() : Date.now() };
+        return { id: d.id, text: x.text || "", cat: x.cat || "その他", odai: x.odai || "", name: x.name || "", uid: x.uid, empathizers: x.empathizers || [], at: x.at ? x.at.toMillis() : Date.now() };
       });
       renderAll();
       if (first) { first = false; openFromHash(); }

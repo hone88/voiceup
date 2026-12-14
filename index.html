@@ -7,7 +7,7 @@
 <meta name="description" content="思いついた「欲しい」「困った」を、声でそのまま投稿。">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#101010" media="(prefers-color-scheme: dark)">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 
@@ -22,6 +22,18 @@
   </header>
 
   <div class="cats" id="filterChips" aria-label="カテゴリで絞り込む"></div>
+  <section id="odaiBar" class="odai" aria-labelledby="odaiQ" hidden>
+    <p class="odai-place" id="odaiPlace">お題</p>
+    <h1 class="odai-q" id="odaiQ"></h1>
+    <p class="odai-note">匿名でOK。声で話すと文字になります。</p>
+    <div class="odai-acts">
+      <button type="button" class="odai-answer" id="odaiAnswer">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>声で答える
+      </button>
+      <span class="odai-count" id="odaiCount"></span>
+    </div>
+    <button type="button" class="odai-toggle" id="odaiToggle">ほかの声も見る</button>
+  </section>
   <div id="status" class="notice" hidden></div>
   <button type="button" id="notif" class="notif" hidden>
     <span class="notif-dot" aria-hidden="true"></span><span id="notifText"></span>
