@@ -357,6 +357,7 @@ if (ODAI_NOW) {
   $("composeTitle").textContent = "お題に答える";
   document.querySelector("#openCompose2 .prompt-body span").textContent = ODAI_NOW.q;
   document.title = ODAI_NOW.q + "｜VOICEUP";
+  renderOdai([]); // show the question at once, before posts finish loading
 }
 
 /* menu: delete own / report others (posts and replies) */
