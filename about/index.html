@@ -93,7 +93,7 @@ h1,h2,h3{margin:0;word-break:auto-phrase;text-wrap:balance}
 .ph{width:clamp(240px,26vw,340px);aspect-ratio:9/18.5;border-radius:44px;background:#fff;border:10px solid #111;overflow:hidden;position:relative;filter:drop-shadow(0 50px 50px rgba(0,0,0,.55)) drop-shadow(0 8px 12px rgba(0,0,0,.35));transition:transform 900ms cubic-bezier(.34,1.3,.5,1),opacity 600ms}
 .ph.out{transition:transform 500ms var(--ease-io),opacity 400ms;transform:translateX(calc(var(--d,1)*-520px)) rotate(calc(var(--d,1)*14deg)) translateY(40px) scale(.86);opacity:0}
 .ph.pre{transition:none;transform:translateX(calc(var(--d,1)*520px)) rotate(calc(var(--d,1)*-14deg)) translateY(40px) scale(.86);opacity:0}
-.scr{position:absolute;inset:0;padding:34px 18px 18px;display:flex;flex-direction:column;gap:10px;color:#17130F;font-family:var(--f-b)}
+.scr{position:absolute;inset:0;padding:34px 18px 18px;word-break:auto-phrase;line-break:strict;display:flex;flex-direction:column;gap:10px;color:#17130F;font-family:var(--f-b)}
 .mic{position:relative;margin:22px auto 10px;width:104px;height:104px;border-radius:50%;background:#2F6B3E;display:grid;place-items:center}
 .mic::before,.mic::after{content:"";position:absolute;inset:0;border-radius:50%;background:#2F6B3E;opacity:.35;animation:pulse 1.8s var(--ease-out) infinite}.mic::after{animation-delay:.9s}
 @keyframes pulse{to{transform:scale(1.8);opacity:0}}
@@ -132,7 +132,7 @@ h1,h2,h3{margin:0;word-break:auto-phrase;text-wrap:balance}
 .bar .sc{margin-left:auto;display:flex;align-items:center;gap:8px;font:700 13px var(--f-b);letter-spacing:.2em;opacity:.7;flex:none}
 .bar .sc i{font-style:normal;animation:dn 1.4s ease-in-out infinite}@keyframes dn{50%{transform:translateY(5px)}}
 .shade{display:none}
-@media(max-width:999px){.copy{justify-content:flex-end;padding-bottom:84px}.box{margin-top:0}.shade{display:block;position:absolute;inset:auto 0 0 0;height:66%;z-index:35;background:linear-gradient(to top,rgba(0,0,0,.92) 0%,rgba(0,0,0,.78) 45%,rgba(0,0,0,.3) 75%,transparent)}.obj{bottom:auto;top:19%}.ph{width:min(48vw,210px);border-radius:34px;border-width:8px}.scr{zoom:.82}.vt,.bar .sc{display:none}.fl.hs{display:none}.fl{left:2%!important;top:46%!important}}
+@media(max-width:999px){.copy{justify-content:flex-end;padding-bottom:84px}.box{margin-top:0}.shade{display:block;position:absolute;inset:auto 0 0 0;height:64%;z-index:35;background:linear-gradient(to top,rgba(4,4,4,.97) 0%,rgba(4,4,4,.94) 66%,rgba(4,4,4,.55) 84%,transparent)}.obj{bottom:auto;top:15%}.ph{width:min(50vw,210px);border-radius:34px;border-width:8px}.scr{zoom:.82}.box .lbl{text-shadow:0 1px 8px rgba(0,0,0,.6)}.vt,.bar .sc{display:none}.fl{display:none}}
 </style>
 <div class="wrap5" id="top">
 <section class="stage" aria-labelledby="h1">
@@ -159,9 +159,9 @@ h1,h2,h3{margin:0;word-break:auto-phrase;text-wrap:balance}
 </div>
 
 <style>
-.tk{display:flex;align-items:center;background:var(--accent);color:var(--accent-ink);transition:background var(--dur-slow)}
+.tk{display:flex;align-items:center;margin:32px 0;background:var(--accent);color:var(--accent-ink);transition:background var(--dur-slow)}
 .tk .rail{overflow:hidden;flex:1}
-.tk .run{display:flex;gap:48px;width:max-content;padding:14px 0;animation:tk 45s linear infinite;font:900 15px var(--f-b)}
+.tk .run{display:flex;gap:48px;width:max-content;padding:20px 0;animation:tk 45s linear infinite;font:900 15px var(--f-b)}
 .tk .run i{font:400 18px var(--f-d);font-style:normal}
 .tk.stop .run{animation-play-state:paused}
 @keyframes tk{to{transform:translateX(-50%)}}
@@ -376,12 +376,12 @@ const L=[
   bg:'#2A0905',bg2:'#E0532B',ac:'#FFB48A',ai:'#2A0905',pc:'255,180,138',
   fl:[['orb','♥','6%','18%',-14,4.6],['bub','わかる、毎日思ってる','76%','16%',8,5.2],['orb','+1','50%','58%',10,4.2],['bub','わたしも！','40%','80%',-6,5.8]]},
  {no:'03',word:'REACH',jp:'届く、叶う',kick:'03 ／ 届いて、叶う',ttl:['WISHES','COME TRUE.'],ld:'共感の多い声を、お店・学校・何かやりたい人へ。「ほしい」が届いて、形になる。',
-  bg:'#040A28',bg2:'#3150D8',ac:'#A9BCFF',ai:'#040A28',pc:'169,188,255',
+  bg:'#040A28',bg2:'#3150D8',ac:'#C3CFFF',ai:'#040A28',pc:'169,188,255',
   fl:[['orb','✓','5%','20%',-10,4.6],['bub','「座れる場所」ができました','70%','14%',6,5.4],['orb','→','52%','60%',0,4.2],['bub','声が、形になった','42%','80%',-4,5.6]]}];
 const scr=[
  `<div style="font:900 12px var(--f-b);color:#2F6B3E;letter-spacing:.1em">VOICEUP</div><div style="font:900 18px/1.4 var(--f-b);margin-top:18px;text-align:center">何が欲しい？<br>何に困ってる？</div><div class="mic"><svg viewBox="0 0 24 24" width="46" height="46" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" style="position:relative;z-index:1"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div><div class="wave">${Array.from({length:11},(_,i)=>`<i style="--i:${i}"></i>`).join('')}</div><div style="text-align:center;font:700 12px var(--f-b);color:#5e5e5e">聞いてるよ…</div><div style="margin-top:auto;border:1px solid #e6e6e6;border-radius:14px;padding:12px;font:400 13px/1.6 var(--f-b)"><div class="typ">空きコマに座れる場所がほしい</div></div>`,
  [['空きコマに座れる場所がほしい',64,1],['学食のメニューを前日に知りたい',41,0],['充電できる席を増やしてほしい',23,0],['駐輪場の屋根を長くしてほしい',12,0]].map(([t,n,on],i)=>`<div class="post" style="--i:${i}"><div style="font:400 13px/1.55 var(--f-b)">${t}</div><div style="font:700 12px var(--f-b);color:${on?'#C8432A':'#777'};margin-top:4px"><span class="${on?'hrt':''}">${on?'♥':'♡'}</span> <span class="ct" data-n="${n}">${n}</span> わかる</div></div>`).join('')+`<div style="font:400 11px var(--f-b);color:#999;margin-top:auto">※画面と数字はイメージ</div>`,
- `<div style="font:900 12px var(--f-b);color:#3150D8;letter-spacing:.1em">届いた声</div><div style="margin:auto 0;text-align:center"><div style="width:92px;height:92px;margin:0 auto 16px;border-radius:50%;background:#E6EAFA;display:grid;place-items:center"><svg class="chk" viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="#3150D8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><div style="font:900 17px/1.5 var(--f-b)">「座れる場所」が<br>形になりました</div><div style="font:400 12px/1.7 var(--f-b);color:#5e5e5e;margin-top:8px">共感した64人に、お知らせが届く</div></div><div style="font:400 11px var(--f-b);color:#999">※画面と数字はイメージ</div>`];
+ `<div style="font:900 12px var(--f-b);color:#3150D8;letter-spacing:.1em">届いた声</div><div style="margin:auto 0;text-align:center"><div style="width:92px;height:92px;margin:0 auto 16px;border-radius:50%;background:#E6EAFA;display:grid;place-items:center"><svg class="chk" viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="#3150D8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><div style="font:900 17px/1.5 var(--f-b)">「座れる場所」が<br>形になりました</div><div style="font:400 12px/1.7 var(--f-b);color:#5e5e5e;margin-top:8px">共感した64人に、<br>お知らせが届く</div></div><div style="font:400 11px var(--f-b);color:#999">※画面と数字はイメージ</div>`];
 const grad=l=>`radial-gradient(90% 80% at 50% 60%, ${l.bg2} 0%, ${l.bg} 75%)`;
 $('tabs').innerHTML=L.map((l,i)=>`<button class="tab" role="tab" type="button" id="t${i}" aria-selected="${!i}" tabindex="${i?-1:0}"><b>${l.no}</b><span>${l.word}</span></button>`).join('')+'<p class="sc">SCROLL <i>↓</i></p>';
 function countUp(root){root.querySelectorAll('.ct').forEach(c=>{const n=+c.dataset.n,t0=performance.now();const f=()=>{const p=Math.min(1,(performance.now()-t0)/1100);c.textContent=Math.round(n*(1-Math.pow(1-p,3)));if(p<1)requestAnimationFrame(f)};reduce?c.textContent=n:f()})}
