@@ -9,9 +9,7 @@ export const ODAI = [
   { id: "under1000", q: "1000円以内で買えたらうれしい「あったらいいのに」は？", place: "", cat: "欲しいもの", active: true },
   { id: "hiroshima", q: "広島で「これがあればもっと住みやすい」と思うことは？", place: "", cat: "通学・生活", active: true },
   { id: "shop-menu", q: "このお店に「あったらうれしい」メニューや商品は？", place: "", cat: "学食・お店", active: true },
-  { id: "shop-again", q: "このお店に、また来たくなるのはどんなとき？", place: "", cat: "学食・お店", active: true },
-  // 団体のお題：集まった声は report/?o=ID の「声のレポート」で団体の集まりに返す
-  { id: "kokotsuzu", q: "ここつづの食堂に「あったらうれしい」メニューや企画は？", place: "ここつづ多世代食堂", cat: "学食・お店", active: true }
+  { id: "shop-again", q: "このお店に、また来たくなるのはどんなとき？", place: "", cat: "学食・お店", active: true }
 ];
 
 export function findOdai(id) {
