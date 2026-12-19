@@ -242,7 +242,8 @@ $("submit").onclick = async () => {
     }
     ta.value = ""; $("micHint").hidden = true; syncDraft(); closeCompose();
     S.sort = "new"; renderFeed(); window.scrollTo(0, 0);
-    toast("投稿しました");
+    if (ODAI_NOW) { $("odaiThanks").hidden = false; toast("投稿しました。友だちにも聞いてみよう"); }
+    else toast("投稿しました");
   } catch (e) {
     console.error(e); toast("投稿できませんでした。通信を確認してもう一度試してね");
     syncDraft();
@@ -339,6 +340,18 @@ function rowEl(p, nReplies, inThread) {
 }
 
 /* ---------- odai (お題) bar ---------- */
+// LINEなどで送るときは /o/<id>/ を使う（リンクのプレビューにお題が出る）
+function odaiShareUrl() { return new URL("o/" + ODAI_NOW.id + "/", new URL("./", location.href)).href; }
+async function shareOdai() {
+  const url = odaiShareUrl();
+  const text = ODAI_NOW.q + "\n匿名で30秒、声で答えられるよ。";
+  if (navigator.share) {
+    try { await navigator.share({ title: ODAI_NOW.q, text, url }); return; }
+    catch (e) { if (e && e.name === "AbortError") return; }
+  }
+  try { await navigator.clipboard.writeText(text + "\n" + url); toast("リンクをコピーしました。LINEに貼って送ってね"); }
+  catch (e) { location.href = "https://line.me/R/share?text=" + encodeURIComponent(text + "\n" + url); }
+}
 function renderOdai(ps) {
   const bar = $("odaiBar");
   if (!ODAI_NOW) { bar.hidden = true; return; }
@@ -352,6 +365,7 @@ if (ODAI_NOW) {
   $("odaiQ").textContent = ODAI_NOW.q;
   $("odaiAnswer").onclick = openCompose;
   $("odaiToggle").onclick = () => { S.odaiOnly = !S.odaiOnly; renderFeed(); };
+  $("odaiShare").onclick = shareOdai;
   document.querySelector("#composeView .ask").textContent = ODAI_NOW.q;
   document.querySelector("#composeView .ask-sub").textContent = "30秒でOK。思いついたことを、そのまま話してみよう";
   $("composeTitle").textContent = "お題に答える";

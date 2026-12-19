@@ -5,9 +5,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>VOICEUP</title>
 <meta name="description" content="思いついた「欲しい」「困った」を、声でそのまま投稿。">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="VOICEUP">
+<meta property="og:title" content="VOICEUP｜学生の「こうだったらいいのに」を集める">
+<meta property="og:description" content="匿名で30秒。思いついた「欲しい」「困った」を、声でそのまま投稿できます。">
+<meta property="og:url" content="https://hone88.github.io/voiceup/">
+<meta name="twitter:card" content="summary">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#101010" media="(prefers-color-scheme: dark)">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 
@@ -32,7 +38,13 @@
       </button>
       <span class="odai-count" id="odaiCount"></span>
     </div>
-    <button type="button" class="odai-toggle" id="odaiToggle">ほかの声も見る</button>
+    <div class="odai-links">
+      <button type="button" class="odai-toggle" id="odaiToggle">ほかの声も見る</button>
+      <button type="button" class="odai-share" id="odaiShare">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4M5 13v6a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-6"/></svg>友だちにも聞く
+      </button>
+    </div>
+    <p class="odai-thanks" id="odaiThanks" hidden>答えてくれてありがとう。このお題を友だちにも回してもらえると、声が集まります。</p>
   </section>
   <div id="status" class="notice" hidden></div>
   <button type="button" id="notif" class="notif" hidden>

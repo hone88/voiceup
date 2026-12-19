@@ -23,6 +23,10 @@ Firebaseを設定するまでは「お試しモード」で動き、投稿はそ
 
 QRコードは qrcode-generator 2.0.4（MIT, Kazuhiko Arase）を `vendor/qrcode.mjs` に置いて使っています。
 
+- 共有用リンク：`https://hone88.github.io/voiceup/o/お題のID/` は、LINEやXのプレビューにお題が出るページです。開くとアプリのお題入口に移ります。お題の画面の「友だちにも聞く」もこのリンクを送ります。`odai.js` を変えたら `node tools/make-odai-pages.mjs` を実行して、できたファイルもコミットしてください。
+
+- 声のレポート：`report/?o=ID` を開くと、そのお題の声の数・答えた人数・「わかる」の合計と、声の一覧が1枚にまとまります。団体のミーティングで見せたり、A4で印刷して配ったりできます。
+
 ## Firebaseのつなぎ方（約10分）
 
 1. **プロジェクトを作る**
