@@ -11,7 +11,6 @@ export const ODAI = [
   { id: "shop-menu", q: "このお店に「あったらうれしい」メニューや商品は？", place: "", cat: "学食・お店", active: true },
   { id: "shop-again", q: "このお店に、また来たくなるのはどんなとき？", place: "", cat: "学食・お店", active: true },
   // 団体のお題：集まった声は report/?o=ID の「声のレポート」で団体の集まりに返す
-  { id: "dot-tsuzuke", q: "ドットの活動、「こうだったらもっと続けたい」と思うことは？", place: "ドットジェイピー広島第一支部", cat: "その他", active: true },
   { id: "kokotsuzu", q: "ここつづの食堂に「あったらうれしい」メニューや企画は？", place: "ここつづ多世代食堂", cat: "学食・お店", active: true }
 ];
 
