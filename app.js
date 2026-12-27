@@ -472,6 +472,17 @@ function renderThread() {
   const box = $("threadPost"); box.innerHTML = "";
   box.appendChild(rowEl(p, reps.length, true));
 
+  // 共感の数を主役に
+  const eb = $("empBig"); eb.innerHTML =
+    '<div class="eb-num"></div><div class="eb-lbl"></div>' +
+    '<button type="button" class="eb-btn">' + ICON.heart + '<span></span></button>';
+  eb.querySelector(".eb-num").textContent = p.n || 0;
+  eb.querySelector(".eb-lbl").textContent = p.n ? "人が「わかる」と言っています" : "まだ「わかる」はありません";
+  const ebb = eb.querySelector(".eb-btn");
+  ebb.setAttribute("aria-pressed", p.empd);
+  ebb.querySelector("span").textContent = p.empd ? "わかる済み" : "わかる";
+  ebb.onclick = () => toggleEmp(p);
+
   const counts = { same: 0, idea: 0, want: 0 };
   for (const r of reps) if (counts[r.kind] !== undefined) counts[r.kind]++;
   $("replyHead").innerHTML = "";
@@ -489,7 +500,7 @@ function renderThread() {
   }
   const me = myUid();
   for (const r of reps) {
-    const el = document.createElement("div"); el.className = "reply";
+    const el = document.createElement("div"); el.className = "reply" + (r.uid === me ? " me" : "");
     const k = KINDS[r.kind] || KINDS.same;
     el.innerHTML =
       '<span class="av"></span><div class="row-main">' +
