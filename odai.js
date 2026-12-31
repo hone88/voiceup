@@ -10,6 +10,8 @@ export const ODAI = [
   { id: "hiroshima", q: "広島で「これがあればもっと住みやすい」と思うことは？", place: "", cat: "通学・生活", active: true },
   { id: "shop-menu", q: "このお店に「あったらうれしい」メニューや商品は？", place: "", cat: "学食・お店", active: true },
   { id: "shop-again", q: "このお店に、また来たくなるのはどんなとき？", place: "", cat: "学食・お店", active: true },
+  // お店に置くQR用（店名は出さない）。声はお店ごとの「声のレポート」（report/?o=shop-ureshii）で月末に渡す
+  { id: "shop-ureshii", q: "このお店に、あったらうれしいことは？", place: "", cat: "学食・お店", active: true },
   // もしもの続き（YouTube・Instagram・TikTok）から来る人向け。集まった答えは次の動画の題材にする
   { id: "moshimo-mendou", q: "もしも毎日の「地味に面倒」を1つ消せるなら、何を消す？", place: "もしもの続き", cat: "通学・生活", active: true }
 ];
