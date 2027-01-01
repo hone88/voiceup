@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>声のレポート｜VOICEUP</title>
+<!-- One-page report for one お題, to show the organization that asked. Open report/?o=ID; print A4 for a meeting.
+     Order: お題 → 3 numbers → voices ranked by わかる → a box to write what was decided → QR to add more. -->
+<style>
+  :root{--accent:#2f6b3e;--accent-soft:#e1efe3;--fg:#101010;--sub:#5e5e5e;--line:#e6e6e6;
+    --font:-apple-system,BlinkMacSystemFont,"Helvetica Neue","Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",Meiryo,system-ui,sans-serif}
+  *{box-sizing:border-box}
+  body{margin:0;background:#f4f4f2;color:var(--fg);font-family:var(--font);-webkit-font-smoothing:antialiased;line-height:1.6}
+  .bar{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;
+    padding:10px 12px;background:#fff;border-bottom:1px solid var(--line);font-size:14px}
+  .bar select{font:inherit;padding:6px 8px;border-radius:8px;border:1px solid var(--line);max-width:100%}
+  .bar button{font:inherit;font-weight:700;background:var(--accent);color:#fff;border:0;border-radius:999px;padding:8px 16px;cursor:pointer}
+  .bar button.ghost{background:#fff;color:var(--accent);border:1px solid var(--accent)}
+  main{max-width:760px;margin:16px auto;background:#fff;padding:28px 28px 24px;border-radius:14px;box-shadow:0 1px 8px rgba(0,0,0,.06)}
+  .top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+  .logo{font-weight:900;font-size:22px;letter-spacing:-.02em}.logo span{color:var(--accent)}
+  .kind{font-size:13px;font-weight:700;color:var(--accent);border:1.5px solid var(--accent);border-radius:99px;padding:2px 12px;white-space:nowrap}
+  .place{margin:18px 0 2px;font-size:14px;font-weight:700;color:var(--sub)}
+  h1{margin:0;font-size:26px;line-height:1.35;font-weight:900;word-break:auto-phrase}
+  .nums{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0 6px}
+  .num{background:var(--accent-soft);border-radius:10px;padding:10px 12px}
+  .num b{display:block;font-size:28px;font-weight:900;line-height:1.1;color:var(--accent)}
+  .num span{font-size:12.5px;color:var(--sub);font-weight:700}
+  .period{font-size:12.5px;color:var(--sub);margin:0 0 14px}
+  h2{font-size:15px;margin:18px 0 8px;padding-bottom:4px;border-bottom:2px solid var(--fg)}
+  ol.voices{margin:0;padding:0;list-style:none;counter-reset:v}
+  ol.voices li{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--line);break-inside:avoid}
+  ol.voices li::before{counter-increment:v;content:counter(v);flex:none;width:22px;height:22px;border-radius:50%;background:var(--fg);color:#fff;
+    display:grid;place-items:center;font-size:12px;font-weight:800;margin-top:1px}
+  .txt{flex:1;font-size:15px;white-space:pre-wrap;word-break:break-word}
+  .meta{flex:none;text-align:right;font-size:12px;color:var(--sub);line-height:1.5}
+  .meta b{color:var(--accent);font-size:14px}
+  .empty{color:var(--sub);font-size:14px;padding:12px 0}
+  .decide{border:1.5px dashed #b9b9b9;border-radius:10px;padding:10px 14px;margin-top:6px;break-inside:avoid}
+  .decide p{margin:0 0 4px;font-size:13px;font-weight:700}
+  .decide .line{height:26px;border-bottom:1px solid #d8d8d8}
+  .foot{display:flex;gap:16px;align-items:center;margin-top:18px;padding-top:12px;border-top:1px solid var(--line);font-size:12.5px;color:var(--sub);break-inside:avoid}
+  .qr{flex:none;width:84px;height:84px}.qr svg{display:block;width:100%;height:100%}
+  .foot .url{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;word-break:break-all}
+  .status{text-align:center;color:var(--sub);font-size:14px;margin:24px 0}
+  .list{max-width:640px;margin:24px auto;padding:0 16px;font-size:15px}
+  .list li{margin:8px 0}.list a{color:var(--accent);font-weight:700}
+  @page{size:A4 portrait;margin:12mm}
+  @media print{body{background:#fff}.bar,.list{display:none}main{margin:0;max-width:none;box-shadow:none;padding:0;border-radius:0}}
+  @media (max-width:560px){main{margin:0;border-radius:0;padding:20px 16px}h1{font-size:22px}.num b{font-size:24px}}
+</style>
+</head>
+<body>
+<div class="bar">
+  <label>お題 <select id="pick"></select></label>
+  <button type="button" id="print">印刷する（A4）</button>
+  <button type="button" class="ghost" id="copy">文字でコピー</button>
+</div>
+
+<main id="sheet" hidden>
+  <div class="top"><div class="logo">VOICE<span>UP</span></div><div class="kind">声のレポート</div></div>
+  <p class="place" id="place"></p>
+  <h1 id="q"></h1>
+  <div class="nums">
+    <div class="num"><b id="nVoices">–</b><span>集まった声</span></div>
+    <div class="num"><b id="nPeople">–</b><span>答えた人</span></div>
+    <div class="num"><b id="nEmp">–</b><span>「わかる」の合計</span></div>
+  </div>
+  <p class="period" id="period"></p>
+  <h2>集まった声（「わかる」が多い順）</h2>
+  <p class="status" id="status">声を読み込んでいます…</p>
+  <ol class="voices" id="voices"></ol>
+  <h2>この声を受けて</h2>
+  <div class="decide">
+    <p>やってみること・担当・いつまで</p>
+    <div class="line"></div><div class="line"></div><div class="line"></div>
+  </div>
+  <div class="foot">
+    <div class="qr" id="qr" role="img" aria-label="このお題に答えるページのQRコード"></div>
+    <div>このお題には、今からでも答えられます（匿名・30秒）。<br>
+      声はVOICEUPの公開ページに匿名で載り、名前や連絡先は集めていません。<br>
+      <span class="url" id="url"></span></div>
+  </div>
+</main>
+
+<ul class="list" id="list" hidden></ul>
+
+<script type="module">
+import { ODAI, findOdai } from "../odai.js";
+import { firebaseConfig } from "../firebase-config.js";
+import qrcode from "../vendor/qrcode.mjs";
+
+const RECAPTCHA_SITE_KEY = "6LctOzwuAAAAAA0ntdn0vYRYqmHrbbdSan84kEh2";
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const id = params.get("o") || "";
+const odai = findOdai(id);
+const base = new URL("../", location.href);
+
+const pick = $("pick");
+pick.innerHTML = '<option value="">お題を選ぶ</option>' + ODAI.map((o) =>
+  `<option value="${o.id}">${o.q.replace(/</g, "&lt;")}${o.place ? "（" + o.place.replace(/</g, "&lt;") + "）" : ""}</option>`).join("");
+pick.value = odai ? odai.id : "";
+pick.onchange = () => { location.search = pick.value ? "?o=" + encodeURIComponent(pick.value) : ""; };
+$("print").onclick = () => window.print();
+
+const fmt = (ms) => { const d = new Date(ms); return (d.getMonth() + 1) + "/" + d.getDate(); };
+let rows = [];
+
+if (!odai) {
+  const l = $("list"); l.hidden = false;
+  l.innerHTML = ODAI.map((o) => `<li><a href="?o=${o.id}"></a></li>`).join("");
+  l.querySelectorAll("a").forEach((a, i) => (a.textContent = ODAI[i].q + (ODAI[i].place ? "（" + ODAI[i].place + "）" : "")));
+  document.querySelector(".bar #copy").hidden = true; $("print").hidden = true;
+} else {
+  $("sheet").hidden = false;
+  document.title = "声のレポート：" + odai.q + "｜VOICEUP";
+  $("place").textContent = odai.place ? odai.place + " のお題" : "お題";
+  $("q").textContent = odai.q;
+  const answer = new URL("o/" + odai.id + "/", base).href;
+  $("url").textContent = answer;
+  const qr = qrcode(0, "M"); qr.addData(new URL("?o=" + odai.id, base).href); qr.make();
+  $("qr").innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+  load(odai.id).catch((e) => { console.error(e); $("status").textContent = "声を読み込めませんでした。時間をおいて開き直してね。"; });
+}
+
+async function load(oid) {
+  const fb = await import("../vendor/firebase.js");
+  const app = fb.initializeApp(firebaseConfig);
+  try { fb.initializeAppCheck(app, { provider: new fb.ReCaptchaEnterpriseProvider(RECAPTCHA_SITE_KEY), isTokenAutoRefreshEnabled: true }); }
+  catch (e) { console.error("App Check unavailable", e); }
+  await fb.signInAnonymously(fb.getAuth(app));
+  const db = fb.getFirestore(app);
+  const replies = new Map();
+  fb.onSnapshot(fb.query(fb.collectionGroup(db, "replies"), fb.limit(2000)), (snap) => {
+    replies.clear();
+    snap.docs.forEach((d) => { const k = d.ref.parent.parent.id; replies.set(k, (replies.get(k) || 0) + 1); });
+    render();
+  }, (e) => console.error(e));
+  // お題の声だけを取り出す（アプリと同じく新しい順で読み、ここで絞る）
+  fb.onSnapshot(fb.query(fb.collection(db, "posts"), fb.orderBy("at", "desc"), fb.limit(1000)), (snap) => {
+    rows = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((x) => x.odai === oid).map((x) => ({
+      id: x.id, text: x.text || "", uid: x.uid || "", n: (x.empathizers || []).length, at: x.at ? x.at.toMillis() : Date.now()
+    }));
+    render();
+  }, (e) => { console.error(e); $("status").textContent = "声を読み込めませんでした。時間をおいて開き直してね。"; });
+
+  function render() {
+    rows.forEach((r) => (r.r = replies.get(r.id) || 0));
+    rows.sort((a, b) => b.n - a.n || b.r - a.r || b.at - a.at);
+    $("nVoices").textContent = rows.length;
+    $("nPeople").textContent = new Set(rows.map((r) => r.uid)).size;
+    $("nEmp").textContent = rows.reduce((s, r) => s + r.n, 0);
+    const ats = rows.map((r) => r.at);
+    $("period").textContent = rows.length ? "期間 " + fmt(Math.min(...ats)) + "〜" + fmt(Math.max(...ats)) + "　｜　" + fmt(Date.now()) + " 時点" : "";
+    $("status").hidden = rows.length > 0;
+    if (!rows.length) $("status").textContent = "まだ声が届いていません。下のQRから答えてもらえます。";
+    const ol = $("voices"); ol.innerHTML = "";
+    rows.forEach((r) => {
+      const li = document.createElement("li");
+      const t = document.createElement("div"); t.className = "txt"; t.textContent = r.text;
+      const m = document.createElement("div"); m.className = "meta";
+      m.innerHTML = `わかる <b></b><br>返信 <span class="r"></span>・<span class="d"></span>`;
+      m.querySelector("b").textContent = r.n; m.querySelector(".r").textContent = r.r; m.querySelector(".d").textContent = fmt(r.at);
+      li.append(t, m); ol.append(li);
+    });
+  }
+}
+
+$("copy").onclick = async () => {
+  if (!odai) return;
+  const lines = ["【声のレポート】" + odai.q, (odai.place ? odai.place + "／" : "") + "声 " + rows.length + "件・答えた人 " + new Set(rows.map((r) => r.uid)).size + "人・わかる " + rows.reduce((s, r) => s + r.n, 0), ""];
+  rows.forEach((r, i) => lines.push((i + 1) + ". " + r.text.replace(/\s+/g, " ") + "（わかる" + r.n + "）"));
+  lines.push("", "まだ答えられます：" + new URL("o/" + odai.id + "/", base).href);
+  try { await navigator.clipboard.writeText(lines.join("\n")); $("copy").textContent = "コピーしました"; }
+  catch (e) { window.prompt("コピーしてね", lines.join("\n")); }
+};
+</script>
+</body>
+</html>
